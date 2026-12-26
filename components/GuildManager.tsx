@@ -175,7 +175,7 @@ function sortBossRecords(records: BossRecord[]) {
 
 export default function GuildManager() {
   const [active, setActive] = useState<MenuKey>("dashboard");
-  const [sidebar, setSidebar] = useState(true);
+  const [sidebar, setSidebar] = useState(false);
   const [data, setData] = useState<AppData>({ members: [], records: [], distributions: [], memos: [], attendance: [] });
   const [loading, setLoading] = useState(true);
 
@@ -231,25 +231,25 @@ export default function GuildManager() {
 
   const title = menus.find(m => m.key === active)?.label || "대시보드";
   return <div className="app">
-    <aside className={`sidebar ${sidebar ? "open" : "closed"}`}>
+    {sidebar && <button aria-label="메뉴 닫기" className="shade" onClick={()=>setSidebar(false)} />}<aside className={`sidebar ${sidebar ? "open" : "closed"}`}>
       <div className="brand">
-        <div className="brand-mark">🐇</div>
-        <div><strong>ECLIPSE</strong><span>GUILD MANAGER</span></div>
+        <div className="brand-mark"><svg viewBox="0 0 60 64" width="44" height="44" aria-hidden="true"><path d="M13 32 6 2l9 3 12 22h6L45 5l9-3-7 30 8 8-4 14-13 6H22L9 54 5 40Z" fill="#ff79bb"/><path d="M16 32 11 9l12 22h14L49 9l-5 23 7 9-4 10-11 5H24l-11-5-4-10Z" fill="#201935"/><path fill="#f9b6e2" d="M14 37l13 5-2 5h-6zm32 0-13 5 2 5h6z"/><path fill="#ff79bb" d="M27 48h6l-3 4z"/><path d="M2 47h10m36 0h10M4 53l9-3m34 0 9 3" stroke="#ff79bb" strokeWidth="2.6"/></svg></div>
+        <div><strong>직진</strong><span>길드 관리</span></div>
         <button className="icon-btn mobile-only" onClick={() => setSidebar(false)}><X size={19} /></button>
       </div>
-      <nav>{menus.map(({ key, label, icon: Icon }) => <button key={key} className={`nav-item ${active === key ? "active" : ""}`} onClick={() => { setActive(key); if (window.innerWidth <= 900) setSidebar(false); }}><Icon size={18} /><span>{label}</span></button>)}</nav>
-      <div className="side-foot">ECLIPSE GUILD MANAGER</div>
+      <nav>{menus.map(({ key, label, icon: Icon }) => <button key={key} className={`nav-item ${active === key ? "active" : ""}`} onClick={() => { setActive(key); window.scrollTo(0,0); if (window.innerWidth <= 900) setSidebar(false); }}><Icon size={18} /><span>{label}</span></button>)}</nav>
+      <div className="side-foot">직진　 /　 GUILD</div>
     </aside>
 
     <main className="main">
-      <header className="topbar">
-        <button className="icon-btn menu-toggle" onClick={() => setSidebar(!sidebar)}><Menu size={20} /></button>
-        <div><div className="crumb">ECLIPSE GUILD / {title}</div><h1>{title}</h1></div>
+      <header className="topbar"><div className="wordmark"><svg viewBox="0 0 60 64" width="44" height="44" aria-hidden="true"><path d="M13 32 6 2l9 3 12 22h6L45 5l9-3-7 30 8 8-4 14-13 6H22L9 54 5 40Z" fill="#ff79bb"/><path d="M16 32 11 9l12 22h14L49 9l-5 23 7 9-4 10-11 5H24l-11-5-4-10Z" fill="#201935"/><path fill="#f9b6e2" d="M14 37l13 5-2 5h-6zm32 0-13 5 2 5h6z"/><path fill="#ff79bb" d="M27 48h6l-3 4z"/><path d="M2 47h10m36 0h10M4 53l9-3m34 0 9 3" stroke="#ff79bb" strokeWidth="2.6"/></svg>직진</div>
+        <button className="icon-btn menu-toggle" aria-label="메뉴 열기" onClick={() => setSidebar(!sidebar)}><Menu size={20} /></button>
+        <div><div className="crumb">직진　/　GUILD</div><h1>{title}</h1></div>
         <div style={{display:"flex",gap:8,alignItems:"center"}}><span className="eyebrow-badge" title="길드원은 백업 JSON, 보스 참여 기록은 Google Sheets를 사용합니다.">시트 연동 모드</span><button className="refresh" onClick={() => void load(true)} title="Google Sheets 동기화"><RefreshCw size={16} /></button></div>
       </header>
       <section className="content">
         {loading ? <div className="loading-page"><div className="loading-dot" /> 데이터를 불러오는 중...</div> : <>
-          {active === "dashboard" && <Dashboard data={data} />}
+          {active === "dashboard" && <Dashboard data={data} go={setActive} />}
           {active === "members" && <Members data={data} setData={setData} />}
           {active === "boss" && <BossRecords data={data} setData={setData} />}
           {active === "war" && <WarAttendance />}
@@ -264,30 +264,46 @@ export default function GuildManager() {
 }
 
 function PageIntro({ title, desc, badge }: { title: string; desc: string; badge?: string }) {
-  return <div className="page-head"><div><div className="eyebrow">ECLIPSE GUILD {badge && <span className="eyebrow-badge">{badge}</span>}</div><h2>{title}</h2><p>{desc}</p></div></div>;
+  return <div className="page-head"><div><div className="eyebrow">직진 GUILD {badge && <span className="eyebrow-badge">{badge}</span>}</div><h2>{title}</h2><p>{desc}</p></div></div>;
 }
 function Empty({ text }: { text: string }) { return <div className="empty">{text}</div>; }
 function StatCard({ icon, label, value, accent = "purple" }: { icon: React.ReactNode; label: string; value: string; accent?: string }) {
   return <div className={`stat-card ${accent}`}><div className="stat-icon">{icon}</div><div><span>{label}</span><strong>{value}</strong></div></div>;
 }
 
-function Dashboard({ data }: { data: AppData }) {
+function Dashboard({ data, go }: { data: AppData; go:(key:MenuKey)=>void }) {
   const avgPower = data.members.length ? Math.round(data.members.reduce((sum, m) => sum + totalPower(m), 0) / data.members.length) : 0;
   const guildPower = data.members.reduce((sum, m) => sum + totalPower(m), 0);
   const totalParticipation = data.records.length;
   const totalDistribution = data.distributions.reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
   return <div className="stack">
-    <PageIntro title="🌷 길드 대시보드" desc="길드 현황과 주요 기록을 한눈에 확인할 수 있습니다." />
+    <div className="eclipseArt"><svg viewBox="0 0 800 252" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+<defs>
+<radialGradient id="dusk" cx=".68" cy=".64" r=".68"><stop stopColor="#ffb581"/><stop offset=".28" stopColor="#bd6cac"/><stop offset=".54" stopColor="#6246a1"/><stop offset="1" stopColor="#1b1a39"/></radialGradient>
+<linearGradient id="rim" x2="0" y2="1"><stop stopColor="#e6cfff"/><stop offset=".85" stopColor="#ffcb88"/><stop offset="1" stopColor="white"/></linearGradient>
+<radialGradient id="halo"><stop offset=".61" stopColor="#ffdc9f"/><stop offset="1" stopColor="#ffae87" stopOpacity="0"/></radialGradient>
+</defs>
+<path fill="url(#dusk)" d="M0 0H800V252H0Z"/><circle cx="311" cy="17" r="0.6699999999999999" fill="#fff" opacity="0.30000000000000004"/><circle cx="622" cy="68" r="0.99" fill="#fff" opacity="0.4"/><circle cx="143" cy="153" r="1.31" fill="#fff" opacity="0.5"/><circle cx="454" cy="85" r="0.35" fill="#fff" opacity="0.6000000000000001"/><circle cx="765" cy="51" r="0.6699999999999999" fill="#fff" opacity="0.7"/><circle cx="286" cy="51" r="0.99" fill="#fff" opacity="0.8"/><circle cx="597" cy="85" r="1.31" fill="#fff" opacity="0.2"/><circle cx="118" cy="153" r="0.35" fill="#fff" opacity="0.30000000000000004"/><circle cx="429" cy="68" r="0.6699999999999999" fill="#fff" opacity="0.4"/><circle cx="740" cy="17" r="0.99" fill="#fff" opacity="0.5"/><circle cx="261" cy="0" r="1.31" fill="#fff" opacity="0.6000000000000001"/><circle cx="572" cy="17" r="0.35" fill="#fff" opacity="0.7"/><circle cx="93" cy="68" r="0.6699999999999999" fill="#fff" opacity="0.8"/><circle cx="404" cy="153" r="0.99" fill="#fff" opacity="0.2"/><circle cx="715" cy="85" r="1.31" fill="#fff" opacity="0.30000000000000004"/><circle cx="236" cy="51" r="0.35" fill="#fff" opacity="0.4"/><circle cx="547" cy="51" r="0.6699999999999999" fill="#fff" opacity="0.5"/><circle cx="68" cy="85" r="0.99" fill="#fff" opacity="0.6000000000000001"/><circle cx="379" cy="153" r="1.31" fill="#fff" opacity="0.7"/><circle cx="690" cy="68" r="0.35" fill="#fff" opacity="0.8"/><circle cx="211" cy="17" r="0.6699999999999999" fill="#fff" opacity="0.2"/><circle cx="522" cy="0" r="0.99" fill="#fff" opacity="0.30000000000000004"/><circle cx="43" cy="17" r="1.31" fill="#fff" opacity="0.4"/><circle cx="354" cy="68" r="0.35" fill="#fff" opacity="0.5"/><circle cx="665" cy="153" r="0.6699999999999999" fill="#fff" opacity="0.6000000000000001"/><circle cx="186" cy="85" r="0.99" fill="#fff" opacity="0.7"/><circle cx="497" cy="51" r="1.31" fill="#fff" opacity="0.8"/><circle cx="18" cy="51" r="0.35" fill="#fff" opacity="0.2"/><circle cx="329" cy="85" r="0.6699999999999999" fill="#fff" opacity="0.30000000000000004"/><circle cx="640" cy="153" r="0.99" fill="#fff" opacity="0.4"/><circle cx="161" cy="68" r="1.31" fill="#fff" opacity="0.5"/><circle cx="472" cy="17" r="0.35" fill="#fff" opacity="0.6000000000000001"/><circle cx="783" cy="0" r="0.6699999999999999" fill="#fff" opacity="0.7"/><circle cx="304" cy="17" r="0.99" fill="#fff" opacity="0.8"/><circle cx="615" cy="68" r="1.31" fill="#fff" opacity="0.2"/><circle cx="136" cy="153" r="0.35" fill="#fff" opacity="0.30000000000000004"/><circle cx="447" cy="85" r="0.6699999999999999" fill="#fff" opacity="0.4"/><circle cx="758" cy="51" r="0.99" fill="#fff" opacity="0.5"/><circle cx="279" cy="51" r="1.31" fill="#fff" opacity="0.6000000000000001"/><circle cx="590" cy="85" r="0.35" fill="#fff" opacity="0.7"/><circle cx="111" cy="153" r="0.6699999999999999" fill="#fff" opacity="0.8"/><circle cx="422" cy="68" r="0.99" fill="#fff" opacity="0.2"/><circle cx="733" cy="17" r="1.31" fill="#fff" opacity="0.30000000000000004"/><circle cx="254" cy="0" r="0.35" fill="#fff" opacity="0.4"/><circle cx="565" cy="17" r="0.6699999999999999" fill="#fff" opacity="0.5"/><circle cx="86" cy="68" r="0.99" fill="#fff" opacity="0.6000000000000001"/><circle cx="397" cy="153" r="1.31" fill="#fff" opacity="0.7"/><circle cx="708" cy="85" r="0.35" fill="#fff" opacity="0.8"/><circle cx="229" cy="51" r="0.6699999999999999" fill="#fff" opacity="0.2"/><circle cx="540" cy="51" r="0.99" fill="#fff" opacity="0.30000000000000004"/><circle cx="61" cy="85" r="1.31" fill="#fff" opacity="0.4"/><circle cx="372" cy="153" r="0.35" fill="#fff" opacity="0.5"/><circle cx="683" cy="68" r="0.6699999999999999" fill="#fff" opacity="0.6000000000000001"/><circle cx="204" cy="17" r="0.99" fill="#fff" opacity="0.7"/><circle cx="515" cy="0" r="1.31" fill="#fff" opacity="0.8"/><circle cx="36" cy="17" r="0.35" fill="#fff" opacity="0.2"/><circle cx="347" cy="68" r="0.6699999999999999" fill="#fff" opacity="0.30000000000000004"/><circle cx="658" cy="153" r="0.99" fill="#fff" opacity="0.4"/><circle cx="179" cy="85" r="1.31" fill="#fff" opacity="0.5"/><circle cx="490" cy="51" r="0.35" fill="#fff" opacity="0.6000000000000001"/><circle cx="11" cy="51" r="0.6699999999999999" fill="#fff" opacity="0.7"/><circle cx="322" cy="85" r="0.99" fill="#fff" opacity="0.8"/><circle cx="633" cy="153" r="1.31" fill="#fff" opacity="0.2"/><circle cx="154" cy="68" r="0.35" fill="#fff" opacity="0.30000000000000004"/><circle cx="465" cy="17" r="0.6699999999999999" fill="#fff" opacity="0.4"/><circle cx="776" cy="0" r="0.99" fill="#fff" opacity="0.5"/><circle cx="297" cy="17" r="1.31" fill="#fff" opacity="0.6000000000000001"/><circle cx="608" cy="68" r="0.35" fill="#fff" opacity="0.7"/><circle cx="129" cy="153" r="0.6699999999999999" fill="#fff" opacity="0.8"/><circle cx="440" cy="85" r="0.99" fill="#fff" opacity="0.2"/><circle cx="751" cy="51" r="1.31" fill="#fff" opacity="0.30000000000000004"/><circle cx="272" cy="51" r="0.35" fill="#fff" opacity="0.4"/><circle cx="583" cy="85" r="0.6699999999999999" fill="#fff" opacity="0.5"/><circle cx="104" cy="153" r="0.99" fill="#fff" opacity="0.6000000000000001"/><circle cx="415" cy="68" r="1.31" fill="#fff" opacity="0.7"/><circle cx="726" cy="17" r="0.35" fill="#fff" opacity="0.8"/><circle cx="247" cy="0" r="0.6699999999999999" fill="#fff" opacity="0.2"/><circle cx="558" cy="17" r="0.99" fill="#fff" opacity="0.30000000000000004"/><circle cx="79" cy="68" r="1.31" fill="#fff" opacity="0.4"/><circle cx="390" cy="153" r="0.35" fill="#fff" opacity="0.5"/><circle cx="701" cy="85" r="0.6699999999999999" fill="#fff" opacity="0.6000000000000001"/><circle cx="222" cy="51" r="0.99" fill="#fff" opacity="0.7"/><circle cx="533" cy="51" r="1.31" fill="#fff" opacity="0.8"/><circle cx="54" cy="85" r="0.35" fill="#fff" opacity="0.2"/>
+<g fill="none" stroke="#ffddbc" opacity=".46"><circle cx="548" cy="122" r="109"/><circle cx="548" cy="122" r="117" strokeDasharray="1 6"/><path d="M548 0v252M300 122h471"/></g>
+<circle cx="548" cy="122" r="127" fill="url(#halo)"/><circle cx="548" cy="122" r="82" fill="url(#rim)"/><circle cx="545" cy="119" r="79" fill="#211b40"/>
+<ellipse cx="548" cy="122" rx="227" ry="34" transform="rotate(-16 548 122)" stroke="#ffe3be" fill="none" opacity=".68"/>
+<path fill="#fff5df" d="M411 36l2 10 10 2-10 2-2 10-2-10-10-2 10-2zm258 18 2 8 8 2-8 2-2 8-2-8-8-2 8-2zM603 157l3 19 22 3-22 3-3 19-3-19-22-3 22-3z"/>
+<path fill="#695086" d="M0 210L260 116l87 50 48-30 45 30 19-8 61 37 58 5 101-78 21 14 51-36 49 32v120H0Z"/>
+<path fill="#41366b" d="M0 237L282 177l50 4 34-26 67 33 33-13 64 32 103-29 32-28 19 13 66-46 50 53v82H0Z"/>
+<path fill="#241f46" d="M0 210L270 156l123 54 38-9 115 28 81-16 58-43 42-3 73-43v128H0Z"/>
+<path fill="#12132b" d="M0 200l328-12 108 40 96 7 96-18 103-28 69-34v97H0Z"/>
+<g fill="#12132b"><path d="M648 212q-9-12 1-22l6-4q-11-24-6-25 5 0 10 23h4q2-25 8-25 5 0-3 27 10 6 5 15l5 5-3 5z"/><circle cx="646" cy="207" r="5"/></g>
+</svg><div className="identity"><span>G U I L D　 /　 D A S H B O A R D</span><strong>직진</strong><div className="shortcuts"><button onClick={()=>go("members")}>길드원 보기 ↗</button><button onClick={()=>go("boss")}>보스 기록 ↗</button></div></div></div>
     <div className="cards cards-3">
       <StatCard icon={<Users />} label="총 길드원" value={`${data.members.length}명`} />
       <StatCard icon={<Trophy />} label="길드 총 투력" value={formatNumber(guildPower)} accent="pink" />
       <StatCard icon={<Swords />} label="평균 투력" value={formatNumber(avgPower)} accent="rose" />
     </div>
     <div className="grid-2">
-      <div className="panel"><div className="panel-title"><span>⚔️ 최근 보스 기록</span><span className="muted">총 {data.records.length}건</span></div>
+      <div className="panel"><div className="panel-title"><span>최근 보스 기록</span><span className="muted">총 {data.records.length}건</span></div>
         {data.records.length ? <div className="table-wrap"><table className="dashboard-table"><thead><tr><th>날짜</th><th>보스</th><th>점수</th><th>참여</th></tr></thead><tbody>{data.records.slice(0, 7).map(r => <tr key={r.id}><td>{r.date}</td><td className="strong">{r.boss}</td><td>{formatNumber(r.score)}</td><td>{r.participants?.length || 0}명</td></tr>)}</tbody></table></div> : <Empty text="등록된 보스 기록이 없습니다." />}
       </div>
-      <div className="panel"><div className="panel-title"><span>💰 분배금 현황</span><b>{formatNumber(totalDistribution)} D</b></div><div className="soft-summary"><span>누적 보스 횟수</span><strong>{totalParticipation}회</strong></div>{data.distributions.length ? <div className="simple-list">{data.distributions.slice(0, 5).map(r => <div key={r.id}><span>{r.recipient}</span><b>{formatNumber(r.amount)} D</b></div>)}</div> : <Empty text="등록된 분배금 내역이 없습니다." />}</div>
+      <div className="panel"><div className="panel-title"><span>분배금 현황</span><b>{formatNumber(totalDistribution)} D</b></div><div className="soft-summary"><span>누적 보스 횟수</span><strong>{totalParticipation}회</strong></div>{data.distributions.length ? <div className="simple-list">{data.distributions.slice(0, 5).map(r => <div key={r.id}><span>{r.recipient}</span><b>{formatNumber(r.amount)} D</b></div>)}</div> : <Empty text="등록된 분배금 내역이 없습니다." />}</div>
     </div>
   </div>;
 }
@@ -372,7 +388,7 @@ function Members({ data, setData }: { data: AppData; setData: React.Dispatch<Rea
   };
 
   return <div className="stack">
-    <PageIntro title="👥 길드원 목록" desc="Google Sheets를 원본으로 사용합니다. 길드원 수정과 메모는 현재 사용 중인 브라우저에 저장됩니다." badge="OFFLINE BACKUP" />
+    <PageIntro title="길드원 목록" desc="Google Sheets를 원본으로 사용합니다. 길드원 수정과 메모는 현재 사용 중인 브라우저에 저장됩니다." badge="OFFLINE BACKUP" />
     <div className="panel add-member-panel">
       <div className="panel-title"><span>➕ 길드원 등록 <small className="free-register-badge">비밀번호 없이 등록 가능</small></span></div>
       <div className="form-grid member-add-grid">
@@ -384,7 +400,7 @@ function Members({ data, setData }: { data: AppData; setData: React.Dispatch<Rea
     </div>
 
     {editing && <div className="panel edit-member-banner">
-      <div><strong>✏️ {editing.name} 길드원 수정</strong><span>수정은 관리자 비밀번호가 필요합니다.</span></div>
+      <div><strong>✏{editing.name} 길드원 수정</strong><span>수정은 관리자 비밀번호가 필요합니다.</span></div>
       <div className="edit-member-actions"><button className="secondary" onClick={reset}>취소</button><button className="primary" disabled={saving} onClick={updateMember}>{saving ? "저장 중..." : "수정 저장"}</button></div>
     </div>}
 
@@ -403,19 +419,19 @@ function Members({ data, setData }: { data: AppData; setData: React.Dispatch<Rea
     </div>
 
     <div className="member-grid">
-      {list.map(m => <div className="member-card-v2" key={m.id}>
-        <div className="member-avatar">🐰</div>
+      {list.map((m,index) => <div className="member-card-v2" key={m.id}>
+        <div className="member-avatar">{String(index+1).padStart(2,"0")}</div>
         <div className="member-main">
-          <div className="member-top"><div><strong>{m.name}</strong><span className="job-pill">{m.job || "직업 미등록"}</span></div><div className="actions"><button title="메모 추가/수정" className="memo-action" onClick={() => startMemoEdit(m)}>📝</button><button title="수정" onClick={() => startEdit(m)}><Pencil size={14} /></button><button title="삭제" className="danger" onClick={() => del(m.id)}><Trash2 size={14} /></button></div></div>
-          <div className="total-power member-power-display"><span>⭐ 투력</span><strong>{formatNumber(totalPower(m))}</strong></div>
+          <div className="member-top"><div><strong>{m.name}</strong><span className="job-pill">{m.job || "직업 미등록"}</span></div><div className="actions"><button title="메모 추가/수정" className="memo-action" onClick={() => startMemoEdit(m)}></button><button title="수정" onClick={() => startEdit(m)}><Pencil size={14} /></button><button title="삭제" className="danger" onClick={() => del(m.id)}><Trash2 size={14} /></button></div></div>
+          <div className="total-power member-power-display"><span>투력</span><strong>{formatNumber(totalPower(m))}</strong></div>
           {memoEditingId === m.id ? (
             <div className="member-inline-memo">
-              <div className="member-inline-memo-title">📝 길드원 메모 <span>비밀번호 없이 수정 가능</span></div>
+              <div className="member-inline-memo-title">길드원 메모 <span>비밀번호 없이 수정 가능</span></div>
               <textarea value={memoDraft} onChange={e => setMemoDraft(e.target.value)} placeholder="이 길드원에게 남길 메모를 입력하세요." autoFocus />
               <div className="member-inline-memo-actions"><button className="secondary small" onClick={cancelMemoEdit}>취소</button><button className="primary small" disabled={memoSaving} onClick={() => saveMemberMemo(m)}>{memoSaving ? "저장 중..." : "메모 저장"}</button></div>
             </div>
           ) : (
-            <button className="member-memo-preview member-memo-preview-button" onClick={() => startMemoEdit(m)}>📝 {m.memo || "메모 추가하기"}</button>
+            <button className="member-memo-preview member-memo-preview-button" onClick={() => startMemoEdit(m)}>{m.memo || "메모 추가하기"}</button>
           )}
         </div>
       </div>)}
@@ -434,7 +450,7 @@ function BossRecords({ data }: { data: AppData; setData: React.Dispatch<React.Se
   ), [data.records, selectedWeek, selectedDate]);
   const dates = useMemo(() => [...new Set(data.records.filter(r => selectedWeek === "all" || weekStartDate(r.date) === selectedWeek).map(r => r.date))].sort().reverse(), [data.records, selectedWeek]);
   return <div className="stack">
-    <PageIntro title="⚔️ 보스 참여 기록" desc="기록을 초기화하지 않고 주차별로 확인할 수 있습니다. 주간 기준은 월요일~일요일입니다." badge="GOOGLE SHEETS" />
+    <PageIntro title="보스 참여 기록" desc="기록을 초기화하지 않고 주차별로 확인할 수 있습니다. 주간 기준은 월요일~일요일입니다." badge="GOOGLE SHEETS" />
     <div className="panel">
       <div className="panel-title"><span>📊 시트 연동 현황</span><span className="muted">표시 {records.length}건 · 전체 {data.records.length}건</span></div>
       <div className="form-grid boss-form">
@@ -449,7 +465,7 @@ function BossRecords({ data }: { data: AppData; setData: React.Dispatch<React.Se
         <div className="panel-note">참여자: A열 · 참여시간: B열 · 보스명: C열 · 총인원: D열 · 참여점수: E열 · 젠시간: F열</div>
       </div>
     </div>
-    <div className="panel table-panel"><div className="table-wrap"><table className="boss-table"><thead><tr><th>날짜</th><th>젠 시간</th><th>보스</th><th>총인원</th><th>점수</th><th>참여자</th></tr></thead><tbody>{records.map(r => <tr key={r.id}><td>{r.date}</td><td>{r.spawn_time || "-"}</td><td className="strong">{r.boss}</td><td>{r.total_count ?? r.participants.length}명</td><td>{formatNumber(r.score)}</td><td>{r.participants?.length ? r.participants.join(", ") : "-"}</td></tr>)}</tbody></table></div>{!records.length && <Empty text="선택한 주차에 보스 참여 기록이 없습니다." />}</div>
+    <div className="panel table-panel"><div className="table-wrap"><table className="boss-table"><thead><tr><th>날짜</th><th>젠 시간</th><th>보스</th><th>총인원</th><th>점수</th><th>참여자</th></tr></thead><tbody>{records.map(r => <tr key={r.id}><td data-field="날짜">{r.date}</td><td data-field="젠 시간">{r.spawn_time || "-"}</td><td data-field="보스" className="strong">{r.boss}</td><td data-field="총인원">{r.total_count ?? r.participants.length}명</td><td data-field="점수">{formatNumber(r.score)}</td><td data-field="참여자">{r.participants?.length ? r.participants.join(", ") : "-"}</td></tr>)}</tbody></table></div>{!records.length && <Empty text="선택한 주차에 보스 참여 기록이 없습니다." />}</div>
     <div className="panel"><div className="panel-title"><span>💡 기록 보관 안내</span></div><p className="muted">기존 기록은 삭제하거나 초기화하지 않습니다. 주차를 바꾸면 해당 기간의 기록만 필터링해서 보여줍니다.</p></div>
   </div>;
 }
@@ -499,7 +515,7 @@ function WarAttendance() {
   const uniqueMembers = new Set(records.map(r => r.nickname)).size;
 
   return <div className="stack">
-    <PageIntro title="⚔️ 쟁 출석 기록" desc="쟁 출석 전용 Google Sheets 탭의 기록을 확인합니다. 시트에 행이 추가되면 새로고침으로 최신 기록을 불러올 수 있습니다." badge="GOOGLE SHEETS" />
+    <PageIntro title="쟁 출석 기록" desc="쟁 출석 전용 Google Sheets 탭의 기록을 확인합니다. 시트에 행이 추가되면 새로고침으로 최신 기록을 불러올 수 있습니다." badge="GOOGLE SHEETS" />
     <div className="cards cards-3">
       <StatCard icon={<Swords />} label="전체 출석 기록" value={`${records.length}건`} />
       <StatCard icon={<CalendarDays />} label="쟁 진행 기록" value={`${uniqueWarCount}회`} />
@@ -527,10 +543,10 @@ function WarAttendance() {
     </div>
     <div className="panel table-panel">
       <div className="panel-title"><span>쟁 출석 내역</span><span className="muted">{filtered.length}건 표시</span></div>
-      <div className="table-wrap"><table className="stats-table"><thead><tr><th>쟁 시작 시간</th><th>참여 닉네임</th><th>참여 시간</th><th>구분</th><th>총인원</th><th>참여 점수</th></tr></thead>
+      <div className="table-wrap"><table className="stats-table war"><thead><tr><th>쟁 시작 시간</th><th>참여 닉네임</th><th>참여 시간</th><th>구분</th><th>총인원</th><th>참여 점수</th></tr></thead>
         <tbody>{filtered.map(r => <tr key={r.id}>
-          <td>{r.warStartAt || "-"}</td><td className="strong">{r.nickname}</td><td>{r.attendedAt || "-"}</td>
-          <td>{r.category || "-"}</td><td>{r.totalCount || "-"}</td><td>{r.score || "-"}</td>
+          <td data-field="쟁 시작 시간">{r.warStartAt || "-"}</td><td data-field="참여 닉네임" className="strong">{r.nickname}</td><td data-field="참여 시간">{r.attendedAt || "-"}</td>
+          <td data-field="구분">{r.category || "-"}</td><td data-field="총인원">{r.totalCount || "-"}</td><td data-field="참여 점수">{r.score || "-"}</td>
         </tr>)}</tbody></table></div>
       {!loading && !error && !filtered.length && <Empty text="조건에 맞는 쟁 출석 기록이 없습니다." />}
       {loading && <Empty text="쟁 출석 기록을 불러오는 중입니다." />}
@@ -617,8 +633,11 @@ function Distribution({ data, setData }: { data: AppData; setData: React.Dispatc
   };
 
   return <div className="stack distribution-settlement-page">
-    <PageIntro title="💖 분배금 정산 내역" desc="보스 참여율을 기준으로 분배금을 자동 계산하고 지급 상태를 관리합니다." />
+    <PageIntro title="분배금 정산 내역" desc="보스 참여율을 기준으로 분배금을 자동 계산하고 지급 상태를 관리합니다." />
 
+    <div className="pool"><div><span>분배 대상 금액</span><b>{formatNumber(targetAmount)} D</b></div>
+      <progress aria-label="지급 진행률" value={Math.max(0,Math.min(paidTotal,targetAmount))} max={Math.max(1,targetAmount)}/>
+      <div><span>지급 {formatNumber(paidTotal)} D</span><span>잔여 {formatNumber(remaining)} D</span></div></div>
     <div className="distribution-controls">
       <div className="distribution-control-card highlight">
         <span>총 분배금</span>
@@ -626,7 +645,7 @@ function Distribution({ data, setData }: { data: AppData; setData: React.Dispatc
       </div>
       <div className="distribution-control-card">
         <span>분배 대상 금액</span>
-        <strong>{formatNumber(targetAmount)} 💎</strong>
+        <strong>{formatNumber(targetAmount)} D</strong>
       </div>
       <div className="distribution-control-card">
         <span>분배 비율 (%)</span>
@@ -634,11 +653,11 @@ function Distribution({ data, setData }: { data: AppData; setData: React.Dispatc
       </div>
       <div className="distribution-control-card">
         <span>총 지급액</span>
-        <strong className="pink-number">{formatNumber(paidTotal)} 💎</strong>
+        <strong className="pink-number">{formatNumber(paidTotal)} D</strong>
       </div>
       <div className="distribution-control-card">
         <span>남은 금액</span>
-        <strong className="pink-number">{formatNumber(remaining)} 💎</strong>
+        <strong className="pink-number">{formatNumber(remaining)} D</strong>
       </div>
     </div>
 
@@ -667,7 +686,7 @@ function Distribution({ data, setData }: { data: AppData; setData: React.Dispatc
             </div>
             <div className="settlement-base">
               <span>기본 참여율 분배금</span>
-              <strong>{formatNumber(row.amount)} 💎</strong>
+              <strong>{formatNumber(row.amount)} D</strong>
             </div>
             <div className="settlement-bonus">
               <span>추가 분배금</span>
@@ -680,9 +699,9 @@ function Distribution({ data, setData }: { data: AppData; setData: React.Dispatc
                 onBlur={e => saveBonus(row, Number(e.target.value) || 0)}
                 aria-label={`${row.member.name} 추가 분배금`}
               />
-              <b>💎</b>
+              <b>D</b>
             </div>
-            <div className="settlement-amount"><span>총 지급액</span><strong>{formatNumber(row.amount + bonusFor(row))} 💎</strong></div>
+            <div className="settlement-amount"><span>총 지급액</span><strong>{formatNumber(row.amount + bonusFor(row))} D</strong></div>
             <button className={`payment-button ${paid ? "paid" : ""}`} disabled={saving} onClick={() => payMember(row)}>
               <span className="payment-square">{paid ? "✓" : "■"}</span>{paid ? "지급완료" : "미지급"}
             </button>
@@ -720,9 +739,9 @@ function Stats({ data }: { data: AppData }) {
   })).sort((a, b) => b.count - a.count);
   const todayAttendance = data.attendance.filter(a => a.attendance_date === todayText && a.status === "present");
   return <div className="stack">
-    <PageIntro title="📅 참여율 기록" desc="주차별 보스 참여율과 Discord 출석 현황을 조회합니다. 기록은 초기화되지 않고 누적 보관됩니다." />
+    <PageIntro title="참여율 기록" desc="주차별 보스 참여율과 Discord 출석 현황을 조회합니다. 기록은 초기화되지 않고 누적 보관됩니다." />
     <div className="panel">
-      <div className="panel-title"><span>🗓️ 조회 주차</span></div>
+      <div className="panel-title"><span>🗓조회 주차</span></div>
       <div className="form-grid boss-form">
         <select value={selectedWeek === "current" ? currentWeek : selectedWeek} onChange={e => setSelectedWeek(e.target.value)}>
           {weeks.map(week => <option key={week} value={week}>{week === currentWeek ? `이번 주 · ${weekLabel(week)}` : weekLabel(week)}</option>)}
@@ -735,8 +754,8 @@ function Stats({ data }: { data: AppData }) {
       <StatCard icon={<Users />} label="주간 보스 참여" value={`${weeklyRecords.reduce((a, r) => a + r.participants.length, 0)}회`} />
       <StatCard icon={<CalendarDays />} label="오늘 Discord 출석" value={`${todayAttendance.length}명`} accent="pink" />
     </div>
-    <div className="panel"><div className="panel-title"><span>길드원별 주간 참여 현황</span><span className="muted">{weekLabel(activeWeek)}</span></div><div className="table-wrap"><table className="stats-table"><thead><tr><th>길드원</th><th>보스 참여</th><th>주간 참여율</th><th>Discord 출석</th></tr></thead><tbody>{rows.map(r => <tr key={r.name}><td className="strong">{r.name}</td><td>{r.count}회</td><td><div className="mini-rate"><span>{total ? Math.round(r.count / total * 100) : 0}%</span><i style={{ width: `${total ? Math.min(100, r.count / total * 100) : 0}%` }} /></div></td><td>{r.attendance}회</td></tr>)}</tbody></table></div>{!rows.length && <Empty text="길드원을 등록하면 참여율이 표시됩니다." />}</div>
-    <div className="panel"><div className="panel-title"><span>🤖 선택 주차 Discord 출석</span><span className="muted">{weeklyAttendance.length}건 · 최근 기록 순</span></div>{weeklyAttendance.length ? <div className="table-wrap"><table className="stats-table"><thead><tr><th>날짜</th><th>출석 시간</th><th>길드원</th><th>Discord</th><th>상태</th></tr></thead><tbody>{[...weeklyAttendance].sort((a,b) => `${b.attendance_date} ${b.attendance_time || ""}`.localeCompare(`${a.attendance_date} ${a.attendance_time || ""}`)).map(a => <tr key={a.id}><td>{a.attendance_date}</td><td className="strong">{a.attendance_time || "-"}</td><td>{a.member_name}</td><td>{a.discord_display_name || "-"}</td><td><span className="status-chip paid">출석</span></td></tr>)}</tbody></table></div> : <Empty text="선택한 주차의 Discord 출석 기록이 없습니다." />}</div>
+    <div className="panel"><div className="panel-title"><span>길드원별 주간 참여 현황</span><span className="muted">{weekLabel(activeWeek)}</span></div><div className="table-wrap"><table className="stats-table"><thead><tr><th>길드원</th><th>보스 참여</th><th>주간 참여율</th><th>Discord 출석</th></tr></thead><tbody>{rows.map(r => <tr key={r.name}><td data-field="길드원" className="strong">{r.name}</td><td data-field="보스 참여">{r.count}회</td><td data-field="주간 참여율"><div className="mini-rate"><span>{total ? Math.round(r.count / total * 100) : 0}%</span><i style={{ width: `${total ? Math.min(100, r.count / total * 100) : 0}%` }} /></div></td><td data-field="Discord 출석">{r.attendance}회</td></tr>)}</tbody></table></div>{!rows.length && <Empty text="길드원을 등록하면 참여율이 표시됩니다." />}</div>
+    <div className="panel"><div className="panel-title"><span>선택 주차 Discord 출석</span><span className="muted">{weeklyAttendance.length}건 · 최근 기록 순</span></div>{weeklyAttendance.length ? <div className="table-wrap"><table className="stats-table"><thead><tr><th>날짜</th><th>출석 시간</th><th>길드원</th><th>Discord</th><th>상태</th></tr></thead><tbody>{[...weeklyAttendance].sort((a,b) => `${b.attendance_date} ${b.attendance_time || ""}`.localeCompare(`${a.attendance_date} ${a.attendance_time || ""}`)).map(a => <tr key={a.id}><td data-field="날짜">{a.attendance_date}</td><td data-field="출석 시간" className="strong">{a.attendance_time || "-"}</td><td data-field="길드원">{a.member_name}</td><td data-field="Discord">{a.discord_display_name || "-"}</td><td data-field="상태"><span className="status-chip paid">출석</span></td></tr>)}</tbody></table></div> : <Empty text="선택한 주차의 Discord 출석 기록이 없습니다." />}</div>
   </div>;
 }
 
@@ -805,7 +824,7 @@ function MemoManager({ data, setData }: { data: AppData; setData: React.Dispatch
 
   return <div className="stack">
     <div className="memo-page-head">
-      <PageIntro title="📝 관리자 메모" desc="길드 운영 공지와 메모를 게시판처럼 작성하고 관리합니다." badge="ADMIN" />
+      <PageIntro title="관리자 메모" desc="길드 운영 공지와 메모를 게시판처럼 작성하고 관리합니다." badge="ADMIN" />
       <button className="primary memo-create-button" onClick={openNew}><Plus size={16} /> 작성</button>
     </div>
     <div className="panel">
@@ -844,7 +863,7 @@ function MemoManager({ data, setData }: { data: AppData; setData: React.Dispatch
 
     {editorOpen && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) closeEditor(); }}>
       <div className="member-edit-modal memo-board-modal">
-        <div className="modal-head"><div><div className="eyebrow">ADMIN MEMO BOARD</div><h3>{editing ? "✏️ 관리자 메모 수정" : "📝 관리자 메모 작성"}</h3></div><button className="icon-btn" onClick={closeEditor}><X size={20} /></button></div>
+        <div className="modal-head"><div><div className="eyebrow">ADMIN MEMO BOARD</div><h3>{editing ? "✏관리자 메모 수정" : "관리자 메모 작성"}</h3></div><button className="icon-btn" onClick={closeEditor}><X size={20} /></button></div>
         <label className="memo-field-label">제목<input value={title} onChange={e => setTitle(e.target.value)} placeholder="게시글 제목을 입력하세요." /></label>
         <label className="memo-field-label">내용<textarea className="memo-editor board-editor" value={content} onChange={e => setContent(e.target.value)} placeholder="길드 운영에 필요한 내용을 작성하세요." /></label>
         <div className="modal-actions"><button className="secondary" onClick={closeEditor}>취소</button><button className="primary" disabled={saving} onClick={save}>{saving ? "저장 중..." : "메모 저장"}</button></div>
@@ -865,10 +884,10 @@ function Ladder({ members }: { members: Member[] }) {
     }, 900);
   };
   const addResult = () => { if (results.length >= 10) return; setResults([...results, `결과 ${results.length + 1}`]); };
-  return <div className="stack"><PageIntro title="🎲 사다리 게임" desc="2~10명의 길드원을 선택하고 결과를 랜덤 배정합니다. 누구나 사용할 수 있습니다." />
+  return <div className="stack"><PageIntro title="사다리 게임" desc="2~10명의 길드원을 선택하고 결과를 랜덤 배정합니다. 누구나 사용할 수 있습니다." />
     <div className="ladder-top"><div className="ladder-count"><strong>{players.length}</strong><span>/ 10명 선택</span></div><button className="secondary" onClick={() => { setPlayers([]); setOut(null); }}>전체 초기화</button></div>
-    <div className="grid-2"><div className="panel"><div className="panel-title"><span>👥 참가자 선택</span><span className="muted">최대 10명</span></div><div className="member-picker ladder-picker">{members.map(m => <button key={m.id} className={players.includes(m.name) ? "selected" : ""} onClick={() => { setOut(null); setPlayers(s => s.includes(m.name) ? s.filter(x => x !== m.name) : s.length >= 10 ? s : [...s, m.name]); }}>{players.includes(m.name) ? "✓ " : ""}{m.name}</button>)}</div></div>
-      <div className="panel"><div className="panel-title"><span>🎯 결과 항목</span><button className="small" onClick={addResult}><Plus size={14} /> 추가</button></div><div className="result-list">{results.map((r, i) => <div className="result-input" key={i}><span>{i + 1}</span><input value={r} onChange={e => setResults(results.map((x, j) => j === i ? e.target.value : x))} />{results.length > 2 && <button onClick={() => setResults(results.filter((_, j) => j !== i))}><X size={14} /></button>}</div>)}</div><button className="primary full ladder-run" disabled={running} onClick={shuffle}>{running ? "🎲 사다리 추첨 중..." : "🎲 사다리 돌리기"}</button></div></div>
+    <div className="grid-2"><div className="panel"><div className="panel-title"><span>참가자 선택</span><span className="muted">최대 10명</span></div><div className="member-picker ladder-picker">{members.map(m => <button key={m.id} className={players.includes(m.name) ? "selected" : ""} onClick={() => { setOut(null); setPlayers(s => s.includes(m.name) ? s.filter(x => x !== m.name) : s.length >= 10 ? s : [...s, m.name]); }}>{players.includes(m.name) ? "✓ " : ""}{m.name}</button>)}</div></div>
+      <div className="panel"><div className="panel-title"><span>🎯 결과 항목</span><button className="small" onClick={addResult}><Plus size={14} /> 추가</button></div><div className="result-list">{results.map((r, i) => <div className="result-input" key={i}><span>{i + 1}</span><input value={r} onChange={e => setResults(results.map((x, j) => j === i ? e.target.value : x))} />{results.length > 2 && <button onClick={() => setResults(results.filter((_, j) => j !== i))}><X size={14} /></button>}</div>)}</div><button className="primary full ladder-run" disabled={running} onClick={shuffle}>{running ? "사다리 추첨 중..." : "사다리 돌리기"}</button></div></div>
     {out && <div className="panel ladder-result"><div className="panel-title"><span>🎉 사다리 결과</span><span className="muted">랜덤 배정 완료</span></div><div className="result-grid">{Object.entries(out).map(([p, r]) => <div className="result-card" key={p}><div className="result-avatar">🐰</div><strong>{p}</strong><span>{r}</span></div>)}</div></div>}
   </div>;
 }
