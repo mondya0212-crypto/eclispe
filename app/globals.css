@@ -316,3 +316,74 @@ table tbody tr:hover,.settlement-row:hover{background:#24283f}
 .panel-title:has(>button.refresh){height:auto;flex-wrap:wrap;gap:10px;margin-bottom:16px}
 .panel-title>button.refresh{display:inline-flex;align-items:center;justify-content:center;gap:7px;width:auto;min-width:max-content;height:40px;padding:0 13px;white-space:nowrap;flex:none;font-size:13px;font-weight:700;line-height:1.3}
 @media(max-width:480px){.panel-title>button.refresh{width:100%;min-height:44px;margin:0}}
+
+.war-switch,.war-rates{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.war-switch button,.war-rates article{border:1px solid #383a58;background:#191c31;color:#c2c2df;border-radius:12px;padding:13px;font-weight:650}
+.war-switch button[aria-pressed=true]{background:#41376c;border-color:#9980dc;color:#eeeaff}
+.war-rates article{background:#121628}
+.war-rates article>div{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.war-rates article>div+div{margin-top:10px}
+.war-rates b{overflow-wrap:anywhere;color:#eae7ff}
+.war-rates span,.war-rates small{font-size:12px;color:#b9bbd6;white-space:nowrap}
+.war-rates strong{color:#ffcc90;min-width:58px;text-align:right}
+.war-rates progress{appearance:none;flex:1;min-width:0;width:100%;height:8px;border:none;background:#30324c;border-radius:6px;overflow:hidden}
+.war-rates progress::-webkit-progress-bar{background:#30324c}
+.war-rates progress::-webkit-progress-value{background:linear-gradient(90deg,#906edf,#c5acff);border-radius:6px}
+.war-rates progress::-moz-progress-bar{background:#bb9cff}
+@media(max-width:950px){.war-rates{grid-template-columns:minmax(0,1fr)}}
+
+.form-grid.boss-form .war-week{grid-column:1/-1;width:100%;min-width:0;font-size:14px;padding:12px 8px;height:auto}
+@media(max-width:480px){.form-grid.boss-form .war-week{font-size:12px}}.war-more{display:none}
+@media(max-width:900px){
+.stack.war-page{gap:10px}
+.content:has(.war-page){padding:10px 12px 30px}
+.war-page .page-head{padding:0}
+.war-page .page-head :is(.eyebrow,p),.war-filters .panel-note,.war-page .stat-icon{display:none}
+.war-page .page-head h2{margin:0;font-size:19px}
+.war-page .cards.cards-3{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.war-page .cards-3 .stat-card{grid-column:auto;display:block;text-align:center;padding:6px 0;border-radius:10px}
+.war-page .cards-3 .stat-card>div:last-child{display:block}
+.war-page .stat-card span{font-size:11px}
+.war-page .stat-card strong{margin:0;font-size:16px}
+.war-page .war-filters{padding:0;border:0;background:none;box-shadow:none;display:grid;grid-template-columns:minmax(0,1fr) 40px;gap:6px}
+.war-filters .panel-title,.war-filters .form-grid{display:contents}
+.war-filters .panel-title>span,.war-filters .refresh span{display:none}
+.war-filters .panel-title button.refresh{grid-area:1/2;width:40px;min-height:40px;padding:0;margin:0}
+.war-filters .form-grid.boss-form :is(input,select),.war-more{height:40px;width:100%;min-width:0;margin:0;padding:0 9px;border:1px solid #393953;border-radius:9px;font-size:13px}
+.war-filters .form-grid .war-week{grid-area:1/1}
+.war-filters .form-grid input{grid-area:2/1;font-size:16px}
+.war-filters input::placeholder{font-size:13px}
+.war-more{display:grid;place-items:center;position:relative;grid-area:2/2;background:#2a2548;color:#cfbcff}
+.war-more[aria-expanded=true]{background:#514184}
+.war-more.marked:after{content:"";position:absolute;right:4px;top:4px;width:7px;height:7px;background:#ffcc90;border-radius:50%}
+.war-filters .form-grid select:not(.war-week){grid-column:1/-1}
+.war-filters:not(.expanded) select:not(.war-week){display:none}
+.war-filters p{grid-column:1/-1}
+.war-page .war-switch{gap:6px}
+.war-page .war-switch button{padding:8px;font-size:14px}
+.war-page .panel:has(.war-rates){background:none;padding:0;border:0}
+.war-page .panel:has(.war-rates) .panel-title{font-size:14px;margin:2px 0 8px}
+.war-page .panel-title .muted{font-size:11px}
+.war-page .war-rates{gap:7px}
+.war-page .war-rates article{padding:10px 13px;background:#191c31}
+.war-page .war-rates article>div+div{margin-top:4px}
+.war-page .war-rates progress{height:6px}
+}
+.boss-mobile-rates{display:none}
+@media(max-width:900px){
+.boss-summary .boss-pc-rates,.boss-summary .boss-week-box :is(.panel-title,.panel-note){display:none}
+.boss-summary .boss-week-box{padding:0;border:0;background:none}
+.boss-summary .boss-week-box .form-grid{display:block;margin:0}
+.boss-summary .boss-week-box select{width:100%;height:40px;min-width:0;font-size:13px;padding:0 9px}
+.boss-summary .boss-mobile-rates{display:block}
+.boss-summary .war-rates article>div{gap:8px}
+.boss-summary .war-rates article b{flex:1}
+.boss-summary .war-rates article small{color:#c4abff;border-right:1px solid #414360;padding-right:8px}
+.boss-summary .cards-3 .stat-card span{font-size:clamp(10px,2.7vw,12px)}
+}
+
+.boss-summary .boss-week-box .form-grid{display:grid;grid-template-columns:minmax(275px,1fr) minmax(180px,1fr);gap:8px}
+.boss-week-box .panel-note{grid-column:1/-1}
+.boss-summary .boss-week-box .form-grid .boss-nickname{width:100%;min-width:0;height:40px;border-radius:9px;padding:0 12px;font-size:16px;appearance:auto}
+.boss-nickname::placeholder{font-size:13px}
+@media(max-width:900px){.boss-summary .boss-week-box .form-grid{grid-template-columns:minmax(0,1fr);gap:6px}}

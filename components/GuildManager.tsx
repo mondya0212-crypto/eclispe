@@ -252,7 +252,7 @@ export default function GuildManager() {
           {active === "dashboard" && <Dashboard data={data} go={setActive} />}
           {active === "members" && <Members data={data} setData={setData} />}
           {active === "boss" && <BossRecords data={data} setData={setData} />}
-          {active === "war" && <WarAttendance />}
+          {active === "war" && <WarAttendance members={data.members} />}
           {active === "distribution" && <Distribution data={data} setData={setData} />}
           {active === "stats" && <Stats data={data} />}
           {active === "memo" && <MemoManager data={data} setData={setData} />}
@@ -477,7 +477,9 @@ type WarAttendanceRow = {
   warStartDate: string; warStartTime: string; sheetRow: number;
 };
 
-function WarAttendance() {
+function WarAttendance({members}:{members:Member[]}) {
+  const [expanded,setExpanded]=useState(false);
+  const [showRates,setShowRates]=useState(true);
   const [records, setRecords] = useState<WarAttendanceRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -505,42 +507,85 @@ function WarAttendance() {
   useEffect(() => { void refresh(); }, []);
 
   const categories = [...new Set(records.map(r => r.category).filter(Boolean))];
-  const dates = [...new Set(records.map(r => r.warStartDate || r.attendedDate).filter(Boolean))].sort().reverse();
-  const filtered = records.filter(r =>
+  const [selectedWeek, setSelectedWeek] = useState("current");
+  const today = new Date();
+  const todayText = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  const currentWeek = weekStartDate(todayText);
+  const weeks = [...new Set([currentWeek,...records.map(r=>weekStartDate(r.warStartDate || r.attendedDate))].filter(Boolean))].sort().reverse();
+  const activeWeek = selectedWeek === "current" ? currentWeek : selectedWeek;
+  const weekRecords = activeWeek === "all" ? records : records.filter(r=>weekStartDate(r.warStartDate || r.attendedDate) === activeWeek);
+  const dates = [...new Set(weekRecords.map(r => r.warStartDate || r.attendedDate).filter(Boolean))].sort().reverse();
+  const scope = weekRecords.filter(r =>
     (category === "all" || r.category === category) &&
-    (selectedDate === "all" || (r.warStartDate || r.attendedDate) === selectedDate) &&
-    (!query.trim() || r.nickname.toLowerCase().includes(query.trim().toLowerCase()))
+    (selectedDate === "all" || (r.warStartDate || r.attendedDate) === selectedDate)
   );
-  const uniqueWarCount = new Set(records.map(r => `${r.warStartAt}|${r.category}`)).size;
-  const uniqueMembers = new Set(records.map(r => r.nickname)).size;
-
-  return <div className="stack">
-    <PageIntro title="쟁 출석 기록" desc="쟁 출석 전용 Google Sheets 탭의 기록을 확인합니다. 시트에 행이 추가되면 새로고침으로 최신 기록을 불러올 수 있습니다." badge="GOOGLE SHEETS" />
+  const matches = (name:string) => name.toLowerCase().includes(query.trim().toLowerCase());
+  const filtered = scope.filter(r => matches(r.nickname));
+  const wars = new Set<string>();
+  const roster = new Set(members.map(m=>m.name.trim()).filter(Boolean));
+  const visits = new Map<string,Set<string>>();
+  let skipped = 0;
+  for(const r of scope){
+    const start = r.warStartDate && r.warStartTime ? r.warStartDate+" "+r.warStartTime : String(r.warStartAt||"").trim();
+    if(!start||start==="-"){skipped++;continue}
+    const id=JSON.stringify([start,r.category]);
+    wars.add(id);
+    const name=r.nickname.trim();
+    const events=visits.get(name) || new Set<string>();
+    events.add(id);
+    visits.set(name,events);
+  }
+  const uniqueWarCount=wars.size;
+  const uniqueMembers=visits.size;
+  const rates=Array.from(new Set([...roster,...visits.keys()])).filter(matches).map(name=>{
+    const count=visits.get(name)?.size||0;
+    return {name,count,percent:uniqueWarCount?Math.round(count*1000/uniqueWarCount)/10:0};
+  }).sort((a,b)=>b.count-a.count||a.name.localeCompare(b.name,"ko"));
+  return <div className="stack war-page">
+    <PageIntro title="쟁 출석 기록" desc="월요일부터 일요일까지 쟁 시작일 기준으로 집계합니다." badge="GOOGLE SHEETS" />
     <div className="cards cards-3">
-      <StatCard icon={<Swords />} label="전체 출석 기록" value={`${records.length}건`} />
+      <StatCard icon={<Swords />} label="선택 범위 출석" value={`${scope.length}건`} />
       <StatCard icon={<CalendarDays />} label="쟁 진행 기록" value={`${uniqueWarCount}회`} />
       <StatCard icon={<Users />} label="참여 닉네임" value={`${uniqueMembers}명`} accent="pink" />
     </div>
-    <div className="panel">
+    <div className={expanded?"panel war-filters expanded":"panel war-filters"}>
       <div className="panel-title">
-        <span>📊 쟁 출석 시트 연동</span>
-        <button className="refresh" onClick={() => void refresh()} disabled={loading}><RefreshCw size={15} /> {loading ? "불러오는 중" : "시트 새로고침"}</button>
+        <span>조회 주차</span>
+        <button className="refresh" aria-label="시트 새로고침" onClick={() => void refresh()} disabled={loading}><RefreshCw size={15} /> <span>{loading ? "불러오는 중" : "시트 새로고침"}</span></button>
       </div>
       <div className="form-grid boss-form">
+        <select aria-label="쟁 조회 주차" className="war-week" value={activeWeek} onChange={e=>{setSelectedWeek(e.target.value===currentWeek?"current":e.target.value);setSelectedDate("all")}}>
+          <option value="all">전체 기간</option>
+          {weeks.map(w=><option key={w} value={w}>{w===currentWeek?"이번 주 · ":""}{weekLabel(w)}</option>)}
+        </select>
         <input value={query} onChange={e => setQuery(e.target.value)} placeholder="닉네임 검색" />
-        <select value={category} onChange={e => setCategory(e.target.value)}>
+        <button type="button" className={category!=="all"||selectedDate!=="all"?"war-more marked":"war-more"} aria-label="구분 및 날짜 필터" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 6h18M3 12h18M3 18h18M8 3v6m8 0v6m-8 0v6"/></svg></button>
+        <select aria-label="쟁 구분" value={category} onChange={e => setCategory(e.target.value)}>
           <option value="all">전체 구분</option>
           {categories.map(v => <option key={v} value={v}>{v}</option>)}
         </select>
-        <select value={selectedDate} onChange={e => setSelectedDate(e.target.value)}>
+        <select aria-label="쟁 날짜" value={selectedDate} onChange={e => setSelectedDate(e.target.value)}>
           <option value="all">전체 쟁 날짜</option>
           {dates.map(v => <option key={v} value={v}>{v}</option>)}
         </select>
       </div>
-      <p className="panel-note">연동 열: A 참여 닉네임 · B 참여 시간 · C 구분 · D 총인원 · E 참여 점수 · F 쟁 시작 시간</p>
+      <p className="panel-note">같은 시작 시각과 구분은 한 번의 쟁으로 집계합니다. 닉네임 검색은 참여율에 영향을 주지 않습니다.</p>
       {fetchedAt && <p className="panel-note">최근 조회: {new Date(fetchedAt).toLocaleString("ko-KR")}</p>}
-      {error && <p className="panel-note" style={{color:"#ef6b83"}}>{error}</p>}
+      {error && <p role="alert" style={{color:"#ef6b83"}}>{error}</p>}
     </div>
+    <div className="war-switch">
+      <button aria-pressed={showRates} onClick={()=>setShowRates(true)}>참여율</button>
+      <button aria-pressed={!showRates} onClick={()=>setShowRates(false)}>출석 내역</button>
+    </div>
+    {showRates ? <div className="panel">
+      <div className="panel-title">쟁 참여율 <span className="muted">{activeWeek==="all"?"전체 기간":weekLabel(activeWeek)} · 총 {uniqueWarCount}회 기준</span></div>
+      {skipped>0 && <p className="panel-note">시작 시간이 없는 기록 {skipped}건은 제외했습니다.</p>}
+      {loading ? <Empty text="참여율을 계산하고 있습니다."/> : error ? <Empty text="시트 새로고침을 다시 시도하세요."/> : !uniqueWarCount ? <Empty text="집계할 쟁 기록이 없습니다."/> : !rates.length ? <Empty text="검색 결과가 없습니다."/> :
+      <div className="war-rates">{rates.map(r=><article key={r.name}>
+        <div><b>{r.name}{!roster.has(r.name)&& <small> · 명단 외</small>}</b><span>{r.count}회 / {uniqueWarCount}회</span></div>
+        <div><progress max={uniqueWarCount} value={r.count} aria-label={r.name+" 쟁 참여율"}/><strong>{r.percent}%</strong></div>
+      </article>)}</div>}
+    </div> :
     <div className="panel table-panel">
       <div className="panel-title"><span>쟁 출석 내역</span><span className="muted">{filtered.length}건 표시</span></div>
       <div className="table-wrap"><table className="stats-table war"><thead><tr><th>쟁 시작 시간</th><th>참여 닉네임</th><th>참여 시간</th><th>구분</th><th>총인원</th><th>참여 점수</th></tr></thead>
@@ -551,6 +596,7 @@ function WarAttendance() {
       {!loading && !error && !filtered.length && <Empty text="조건에 맞는 쟁 출석 기록이 없습니다." />}
       {loading && <Empty text="쟁 출석 기록을 불러오는 중입니다." />}
     </div>
+  }
   </div>;
 }
 
@@ -720,6 +766,8 @@ function Distribution({ data, setData }: { data: AppData; setData: React.Dispatc
 
 function Stats({ data }: { data: AppData }) {
   const [selectedWeek, setSelectedWeek] = useState("current");
+  const [nickname,setNickname] = useState("");
+  const needle = nickname.trim().toLowerCase();
   const today = new Date();
   const todayText = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
   const currentWeek = weekStartDate(todayText);
@@ -732,20 +780,21 @@ function Stats({ data }: { data: AppData }) {
   const weeklyRecords = data.records.filter(r => weekStartDate(r.date) === activeWeek);
   const weeklyAttendance = data.attendance.filter(a => weekStartDate(a.attendance_date) === activeWeek && a.status === "present");
   const total = weeklyRecords.length;
-  const rows = data.members.map(m => ({
+  const rows = data.members.filter(m => m.name.toLowerCase().includes(needle)).map(m => ({
     name: m.name,
     count: weeklyRecords.filter(r => r.participants.includes(m.name)).length,
     attendance: weeklyAttendance.filter(a => a.member_name === m.name).length
   })).sort((a, b) => b.count - a.count);
   const todayAttendance = data.attendance.filter(a => a.attendance_date === todayText && a.status === "present");
-  return <div className="stack">
-    <PageIntro title="참여율 기록" desc="주차별 보스 참여율과 Discord 출석 현황을 조회합니다. 기록은 초기화되지 않고 누적 보관됩니다." />
-    <div className="panel">
+  return <div className="stack war-page boss-summary">
+    <PageIntro title="보스 참여율" desc="주차별 보스 참여율과 Discord 출석 현황을 조회합니다. 기록은 초기화되지 않고 누적 보관됩니다." />
+    <div className="panel boss-week-box">
       <div className="panel-title"><span>🗓조회 주차</span></div>
       <div className="form-grid boss-form">
-        <select value={selectedWeek === "current" ? currentWeek : selectedWeek} onChange={e => setSelectedWeek(e.target.value)}>
+        <select aria-label="보스 조회 주차" value={selectedWeek === "current" ? currentWeek : selectedWeek} onChange={e => setSelectedWeek(e.target.value)}>
           {weeks.map(week => <option key={week} value={week}>{week === currentWeek ? `이번 주 · ${weekLabel(week)}` : weekLabel(week)}</option>)}
         </select>
+        <input type="search" className="boss-nickname" aria-label="보스 참여율 닉네임 검색" placeholder="닉네임 검색" value={nickname} onChange={e=>setNickname(e.target.value)} />
         <span className="panel-note">월요일~일요일 기준 · 선택한 주차의 기록만 집계합니다.</span>
       </div>
     </div>
@@ -754,7 +803,15 @@ function Stats({ data }: { data: AppData }) {
       <StatCard icon={<Users />} label="주간 보스 참여" value={`${weeklyRecords.reduce((a, r) => a + r.participants.length, 0)}회`} />
       <StatCard icon={<CalendarDays />} label="오늘 Discord 출석" value={`${todayAttendance.length}명`} accent="pink" />
     </div>
-    <div className="panel"><div className="panel-title"><span>길드원별 주간 참여 현황</span><span className="muted">{weekLabel(activeWeek)}</span></div><div className="table-wrap"><table className="stats-table"><thead><tr><th>길드원</th><th>보스 참여</th><th>주간 참여율</th><th>Discord 출석</th></tr></thead><tbody>{rows.map(r => <tr key={r.name}><td data-field="길드원" className="strong">{r.name}</td><td data-field="보스 참여">{r.count}회</td><td data-field="주간 참여율"><div className="mini-rate"><span>{total ? Math.round(r.count / total * 100) : 0}%</span><i style={{ width: `${total ? Math.min(100, r.count / total * 100) : 0}%` }} /></div></td><td data-field="Discord 출석">{r.attendance}회</td></tr>)}</tbody></table></div>{!rows.length && <Empty text="길드원을 등록하면 참여율이 표시됩니다." />}</div>
+    <div className="panel boss-mobile-rates">
+      <div className="panel-title">주간 참여율 <span className="muted">보스 총 {total}회 기준</span></div>
+      <div className="war-rates">{rows.map(r=><article key={r.name}>
+        <div><b>{r.name}</b><small>디스코드 {r.attendance}회</small><span>{r.count} / {total}회</span></div>
+        <div><progress aria-label={r.name+" 보스 참여율"} value={r.count} max={total||1}/><strong>{total ? Math.round(r.count/total*100)+"%" : "–"}</strong></div>
+      </article>)}</div>
+      {!rows.length && <Empty text={needle ? "검색 결과가 없습니다." : "길드원을 등록하면 참여율이 표시됩니다."} />}
+    </div>
+    <div className="panel boss-pc-rates"><div className="panel-title"><span>길드원별 주간 참여 현황</span><span className="muted">{weekLabel(activeWeek)}</span></div><div className="table-wrap"><table className="stats-table"><thead><tr><th>길드원</th><th>보스 참여</th><th>주간 참여율</th><th>Discord 출석</th></tr></thead><tbody>{rows.map(r => <tr key={r.name}><td data-field="길드원" className="strong">{r.name}</td><td data-field="보스 참여">{r.count}회</td><td data-field="주간 참여율"><div className="mini-rate"><span>{total ? Math.round(r.count / total * 100) : 0}%</span><i style={{ width: `${total ? Math.min(100, r.count / total * 100) : 0}%` }} /></div></td><td data-field="Discord 출석">{r.attendance}회</td></tr>)}</tbody></table></div>{!rows.length && <Empty text={needle ? "검색 결과가 없습니다." : "길드원을 등록하면 참여율이 표시됩니다."} />}</div>
     <div className="panel"><div className="panel-title"><span>선택 주차 Discord 출석</span><span className="muted">{weeklyAttendance.length}건 · 최근 기록 순</span></div>{weeklyAttendance.length ? <div className="table-wrap"><table className="stats-table"><thead><tr><th>날짜</th><th>출석 시간</th><th>길드원</th><th>Discord</th><th>상태</th></tr></thead><tbody>{[...weeklyAttendance].sort((a,b) => `${b.attendance_date} ${b.attendance_time || ""}`.localeCompare(`${a.attendance_date} ${a.attendance_time || ""}`)).map(a => <tr key={a.id}><td data-field="날짜">{a.attendance_date}</td><td data-field="출석 시간" className="strong">{a.attendance_time || "-"}</td><td data-field="길드원">{a.member_name}</td><td data-field="Discord">{a.discord_display_name || "-"}</td><td data-field="상태"><span className="status-chip paid">출석</span></td></tr>)}</tbody></table></div> : <Empty text="선택한 주차의 Discord 출석 기록이 없습니다." />}</div>
   </div>;
 }
